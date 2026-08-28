@@ -1,0 +1,160 @@
+# opencode-spring-template
+
+A reusable opencode structure for Spring Boot / Java projects: specialized
+subagents, workflow commands (flows), starter guidelines, and a how-to for
+skills. Copy it into any Maven/Gradle Java repo and adapt.
+
+## What you get
+
+```
+opencode-spring-template/
+├── README.md                  ← this file (adoption guide)
+├── AGENTS.md.template         ← copy to your project root as AGENTS.md
+└── .opencode/
+    ├── agents/                ← 8 subagents (roles)
+    ├── commands/              ← 5 flows (slash commands)
+    ├── guidelines/            ← 4 starter guidelines (adapt to your stack)
+    └── skills/                ← how-to for adding project-specific skills
+```
+
+## How it works
+
+The design separates **generic** from **project-specific**:
+
+| Layer | Generic or project-specific | Where project knowledge lives |
+|---|---|---|
+| `agents/` | Generic roles | They read `AGENTS.md` + `guidelines/` for project rules |
+| `commands/` | Generic flows | They orchestrate the agents; no project knowledge |
+| `guidelines/` | Starter — you adapt | Project constraints (Java version, Spring, testing, security) |
+| `AGENTS.md` | **You write it** | The keystone: overview, structure, build commands, DOs/DON'Ts |
+| `skills/` | You add over time | Repeatable multi-step project tasks |
+
+**AGENTS.md is the keystone.** The agents are intentionally generic —
+every flow starts by reading `AGENTS.md` and the relevant guidelines.
+Without a filled-in AGENTS.md the flows still run, but the agents have no
+project context and will make generic (often wrong) assumptions.
+
+## Installation (5 steps)
+
+1. **Copy `.opencode/`** into your project root.
+2. **Create `AGENTS.md`** from `AGENTS.md.template` in the project root.
+   Fill in every `TODO`. This is the most important step. (If you forget,
+   every flow detects the missing file at Phase 0 and bootstraps it — see
+   the flows section below.)
+3. **Adapt the starter guidelines** in `.opencode/guidelines/` to your
+   actual stack (Java version, Spring Boot version, test framework, DB,
+   auth). Delete sections that don't apply.
+4. **(Optional) Add skills** for repeated multi-step tasks — see
+   `.opencode/skills/README.md`.
+5. **Restart opencode** and verify: type `/` (you should see
+   `feature`, `bugfix`, `review`, `task`, `explain`) and `@` (you should
+   see the 8 agents plus the built-ins `explore`, `general`, `scout`).
+
+## Prerequisites
+
+- [opencode](https://opencode.ai) installed
+- A git repository
+- A Java project (Maven or Gradle) — the flows use `mvn test`; adapt the
+  commands if you use Gradle
+
+## How to use
+
+### Flows (slash commands)
+
+| Command | Flow |
+|---|---|
+| `/feature <requirement>` | plan → *your approval* → architecture → implement → test → review → fix loop (max 3) |
+| `/bugfix <description>` | reproduce + root cause → *your approval* → minimal fix → regression test → review → fix loop |
+| `/review [scope]` | git diff → code-reviewer + security-reviewer + tester **in parallel** → consolidated report |
+| `/task <description>` | small well-scoped change → implement → verify → single review pass (no planning gate) |
+| `/explain <topic>` | entry point (confirmed with you) → `explainer` subagent traces the call chain → structured report, with file:line references |
+
+- `/feature` and `/bugfix` **pause for your approval** after the
+  planning / root-cause phase (plan-before-acting rule).
+- Review loops are bounded: max 3 developer→reviewer iterations.
+- `/review` is read-only.
+- `/task` is for small changes (≤3 files, single module, e.g. config/yml/
+  docs/OpenAPI metadata). Its scope guard stops the flow and recommends
+  `/feature` if the task grows.
+- **Missing AGENTS.md** — every flow starts with a Phase 0 precondition
+  check. If `AGENTS.md` is missing, the flow stops and bootstraps it:
+  from `AGENTS.md.template` if present, otherwise via an `/init`-style
+  codebase scan plus the session-start workflow (steps 1–3, plan-before-
+  acting). It then waits for your review before continuing.
+
+Examples:
+
+```
+/feature Add a REST endpoint to export a report as PDF
+/bugfix The /api/orders endpoint returns 500 when the date filter is empty
+/review origin/main...HEAD
+/task Update the OpenAPI spec for the new export endpoint
+/explain how an order is persisted from the API call
+```
+
+### Subagents (standalone use)
+
+Every agent can also be invoked directly with an @mention, outside the
+flows:
+
+| Agent | Permissions | Use when |
+|---|---|---|
+| `@planner` | read-only (git read) | "Plan this requirement before we touch code" |
+| `@architect` | read-only (git read, skills) | "Which files/modules would this change touch?" |
+| `@developer` | full (inherits global) | "Implement this approved plan" |
+| `@tester` | edit + mvn test | "Add unit tests for this service" |
+| `@code-reviewer` | read-only (git read) | "Review this diff against our guidelines" |
+| `@security-reviewer` | read-only (git read) | "Security-check this branch" |
+| `@debugger` | read-only + mvn test | "Find the root cause of this failure" |
+| `@explainer` | read-only (git read) | "Trace how this feature works end-to-end" |
+
+In addition, opencode's **built-in subagents** are available:
+
+| Agent | Permissions | Use when |
+|---|---|---|
+| `@explore` | read-only | Quick codebase search — "find where X is handled" |
+| `@general` | full | Multi-step work that doesn't fit a project agent |
+| `@scout` | read-only | External docs / dependency source research |
+
+For a quick "how does X work?" search, `@explore` is the lightest option
+(no flow, no report format). Use `/explain` when you want the full
+structured end-to-end trace.
+
+### Skills
+
+Skills are step-by-step workflows for **repeated project tasks**
+(e.g. "add a new Flyway migration", "add a new REST resource").
+Create one when you find yourself (or the agent) doing the same multi-step
+task repeatedly. See `.opencode/skills/README.md`.
+
+## Design notes
+
+- **Approval gates** — `/feature` and `/bugfix` pause after the planning /
+  root-cause phase and wait for explicit approval (plan-before-acting
+  rule).
+- **Review loops are bounded** — max 3 developer→reviewer iterations per
+  flow; after that the flow stops and reports instead of looping forever.
+- **Read-only by default** — planner, architect, code-reviewer,
+  security-reviewer, debugger, and explainer have `edit: deny` and a
+  restricted bash allowlist (git read commands, `mvn test` for the
+  debugger). Only `developer` and `tester` can write files.
+- **No nested orchestration** — subagents have `task: deny`; only the main
+  session orchestrates.
+- **Model** — subagents inherit the model of the agent that invoked them;
+  no per-agent model is pinned.
+
+## Customizing
+
+- **Agent behavior** → edit the body of `.opencode/agents/<name>.md`.
+- **Agent permissions** → edit the `permission:` frontmatter.
+- **New flow** → add `.opencode/commands/<name>.md` (copy an existing one).
+- **New agent** → add `.opencode/agents/<name>.md` (copy an existing one).
+- **Project rules** → put them in `AGENTS.md` (always loaded) or
+  `guidelines/` (loaded by task type) — NOT in the agents.
+
+## Maintenance
+
+- Keep `AGENTS.md` current — it is the single source of truth.
+- Review `guidelines/` when the stack changes.
+- Turn repeated tasks into skills.
+- Remove agents/commands you don't use (delete the file).

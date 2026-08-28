@@ -1,0 +1,105 @@
+# AGENTS.md — <Project Name>
+
+> **SESSION START — Execute Steps 1–3 before responding to any user message.**
+
+## Step 1 — Load project context
+
+Read `AGENTS.md` (this file). This is your primary source of truth for
+project overview, repository structure, tech stack, and DOs/DON'Ts.
+
+## Step 2 — Load guidelines (by task type)
+
+| Task involves | Guidelines to load |
+|---|---|
+| Java code (any module) | `.opencode/guidelines/java-constraints.md` |
+| Spring beans, JPA, config | `.opencode/guidelines/spring-and-persistence.md` |
+| Unit/integration tests | `.opencode/guidelines/testing.md` |
+| Auth, secrets, data protection | `.opencode/guidelines/security.md` |
+
+Read only the guidelines relevant to the current task. Always load
+`java-constraints.md` for any Java code change.
+
+## Step 3 — Discover and apply a skill
+
+1. List skills under `.opencode/skills/`
+2. Read the YAML frontmatter (`name`, `description`) at the top of each
+   `SKILL.md`
+3. Pick the skill whose description best matches the current request
+4. If matched: read the full `SKILL.md` and follow its workflow
+5. If no match: proceed using this file + guidelines from Step 2
+
+---
+
+## Project Overview
+
+<!-- TODO: 2–4 sentences: what the project does, who uses it -->
+
+- **Java**: <version, e.g. 17> (source/target <version>)
+- **Spring Boot**: <version>
+- **Build**: <Maven 3.x / Gradle x.x>
+- **Database**: <e.g. PostgreSQL 15 (prod) / H2 (test)>
+- **ORM**: <e.g. Spring Data JPA / Hibernate x.x>
+
+## Repository Structure
+
+<!-- TODO: tree of modules/directories with a one-line purpose each -->
+
+```
+<project-root>/
+├── ...
+```
+
+## Build Commands
+
+<!-- TODO: the exact commands the team uses -->
+
+```bash
+<full build>
+<build single module>
+<run tests for one module>
+<run a single test class>
+<run the app locally>
+```
+
+## Package Structure
+
+<!-- TODO: base packages and what lives where -->
+
+## DOs and DON'Ts
+
+### Do
+
+<!-- TODO: project conventions, e.g. -->
+- Use <constructor injection / @Autowired> for DI
+- Use <JUnit 5 / JUnit 4> + <Mockito version> for tests
+- <...>
+
+### Don't
+
+<!-- TODO: project prohibitions, e.g. -->
+- Do NOT use <features of a newer Java version, if applicable>
+- Do NOT commit secrets to the repository
+- Do NOT commit or push without explicit developer request
+- Do NOT modify AGENTS.md without explicit developer approval
+
+## Important Development Guidelines
+
+### AGENTS.md Update Policy
+
+AGENTS.md documents project architecture and agent workflow. It must stay
+accurate, but changes require explicit human approval.
+
+- Never modify AGENTS.md autonomously. If a code change makes AGENTS.md
+  out of date, flag it to the developer and ask whether an update is needed.
+- Only update when the developer explicitly requests it or confirms after
+  being prompted.
+
+### Plan Before Acting
+
+For every non-trivial task, present a plan and wait for explicit
+confirmation before executing. A task is non-trivial if it involves
+creating or modifying files, refactoring code, or making decisions that
+affect more than one place.
+
+Exceptions (no plan needed): read-only exploration, answering questions,
+single unambiguous low-risk edits explicitly requested.
