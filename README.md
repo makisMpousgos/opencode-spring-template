@@ -2,7 +2,7 @@
 
 A reusable opencode structure for Spring Boot / Java projects: specialized
 subagents, workflow commands (flows), starter guidelines, and a how-to for
-skills. Copy it into any Maven/Gradle Java repo and adapt.
+skills. Copy it into any Maven Java repo and adapt.
 
 ## What you get
 
