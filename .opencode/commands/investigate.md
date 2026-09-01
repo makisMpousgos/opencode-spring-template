@@ -55,3 +55,7 @@ Rules:
 - Read-only: do not modify any files.
 - This flow ends at the root-cause hypothesis + recommended next
   action. If a fix is wanted, use `/bugfix`.
+- AgentMemory is used only when available (local runs): previous
+  investigations are checked first, and new findings are stored only
+  when no equivalent reference exists. If AgentMemory is unavailable,
+  the flow continues without it.

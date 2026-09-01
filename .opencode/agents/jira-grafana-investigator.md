@@ -56,6 +56,9 @@ the issue key, error-message fragments, exception names, component
 names. If a previous investigation exists, use it as context and list it
 under "Similar/previous issues" in the report.
 
+If the AgentMemory tools are not available (not running locally), skip
+this phase and note it in the report.
+
 ### Phase 2 — Jira analysis
 
 Retrieve the issue via the Jira MCP (issue + comments). Extract:
@@ -144,7 +147,11 @@ Return exactly this structure:
 
 #### 11. Recommended next action
 
-### Phase 7 — Store to AgentMemory
+### Phase 7 — Store to AgentMemory (only when available)
+
+Only run this phase when the AgentMemory tools are available (local
+runs). If they are not available, skip it and note "AgentMemory not
+available — findings not stored" in the report.
 
 Before storing, check (smart search) whether equivalent knowledge
 already exists. If it does: do NOT duplicate — note the existing memory
