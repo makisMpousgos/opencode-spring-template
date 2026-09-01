@@ -11,8 +11,8 @@ opencode-spring-template/
 ├── README.md                  ← this file (adoption guide)
 ├── AGENTS.md.template         ← copy to your project root as AGENTS.md
 └── .opencode/
-    ├── agents/                ← 8 subagents (roles)
-    ├── commands/              ← 5 flows (slash commands)
+    ├── agents/                ← 9 subagents (roles)
+    ├── commands/              ← 7 flows (slash commands)
     ├── guidelines/            ← 4 starter guidelines (adapt to your stack)
     └── skills/                ← how-to for adding project-specific skills
 ```
@@ -43,12 +43,15 @@ project context and will make generic (often wrong) assumptions.
    the flows section below.)
 3. **Adapt the starter guidelines** in `.opencode/guidelines/` to your
    actual stack (Java version, Spring Boot version, test framework, DB,
-   auth). Delete sections that don't apply.
+   auth). Delete sections that don't apply. Also fill in the Grafana URLs
+   in `.opencode/agents/jira-grafana-investigator.md` if you want the
+   `/investigate` flow.
 4. **(Optional) Add skills** for repeated multi-step tasks — see
    `.opencode/skills/README.md`.
 5. **Restart opencode** and verify: type `/` (you should see
-   `feature`, `bugfix`, `review`, `task`, `explain`) and `@` (you should
-   see the 8 agents plus the built-ins `explore`, `general`, `scout`).
+   `feature`, `bugfix`, `review`, `task`, `explain`, `investigate`,
+   `similar`) and `@` (you should see the 9 agents plus the built-ins
+   `explore`, `general`, `scout`).
 
 ## Prerequisites
 
@@ -56,6 +59,8 @@ project context and will make generic (often wrong) assumptions.
 - A git repository
 - A Java project (Maven or Gradle) — the flows use `mvn test`; adapt the
   commands if you use Gradle
+- For `/investigate`: Jira MCP + AgentMemory MCP installed, and the
+  Grafana URLs filled in
 
 ## How to use
 
@@ -68,6 +73,8 @@ project context and will make generic (often wrong) assumptions.
 | `/review [scope]` | git diff → code-reviewer + security-reviewer + tester **in parallel** → consolidated report |
 | `/task <description>` | small well-scoped change → implement → verify → single review pass (no planning gate) |
 | `/explain <topic>` | entry point (confirmed with you) → `explainer` subagent traces the call chain → structured report, with file:line references |
+| `/investigate <JIRA> [ENV]` | Jira ticket + similar Jira issues + AgentMemory + Grafana/Loki correlation → root-cause hypothesis |
+| `/similar <term>` | "have we seen this before?" — Jira + AgentMemory search, read-only |
 
 - `/feature` and `/bugfix` **pause for your approval** after the
   planning / root-cause phase (plan-before-acting rule).
@@ -81,6 +88,9 @@ project context and will make generic (often wrong) assumptions.
   from `AGENTS.md.template` if present, otherwise via an `/init`-style
   codebase scan plus the session-start workflow (steps 1–3, plan-before-
   acting). It then waits for your review before continuing.
+- **`/investigate`** requires an environment (`int`, `preprod`, `prod`) —
+  it asks if you omit it, never guesses. If Grafana auth fails, it hands
+  you the exact LogQL + time window to run in Grafana Explore.
 
 Examples:
 
@@ -90,6 +100,8 @@ Examples:
 /review origin/main...HEAD
 /task Update the OpenAPI spec for the new export endpoint
 /explain how an order is persisted from the API call
+/investigate PROJ-12345 int
+/similar NullPointerException in task lookup after completion
 ```
 
 ### Subagents (standalone use)
@@ -107,6 +119,7 @@ flows:
 | `@security-reviewer` | read-only (git read) | "Security-check this branch" |
 | `@debugger` | read-only + mvn test | "Find the root cause of this failure" |
 | `@explainer` | read-only (git read) | "Trace how this feature works end-to-end" |
+| `@jira-grafana-investigator` | read-only + webfetch (Loki API) | "Investigate this Jira issue end-to-end" |
 
 In addition, opencode's **built-in subagents** are available:
 
@@ -135,9 +148,14 @@ task repeatedly. See `.opencode/skills/README.md`.
 - **Review loops are bounded** — max 3 developer→reviewer iterations per
   flow; after that the flow stops and reports instead of looping forever.
 - **Read-only by default** — planner, architect, code-reviewer,
-  security-reviewer, debugger, and explainer have `edit: deny` and a
-  restricted bash allowlist (git read commands, `mvn test` for the
-  debugger). Only `developer` and `tester` can write files.
+  security-reviewer, debugger, explainer, and jira-grafana-investigator
+  have `edit: deny` and a restricted bash allowlist (git read commands,
+  `mvn test` for the debugger). Only `developer` and `tester` can write
+  files.
+- **Investigation is read-only** — `/investigate` and `/similar` never
+  modify files; findings are stored only in AgentMemory, never in the
+  repo. Findings are deduplicated before storing; secrets are never
+  stored.
 - **No nested orchestration** — subagents have `task: deny`; only the main
   session orchestrates.
 - **Model** — subagents inherit the model of the agent that invoked them;
