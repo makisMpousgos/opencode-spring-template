@@ -17,6 +17,9 @@ opencode-spring-template/
     └── skills/                ← how-to for adding project-specific skills
 ```
 
+AgentMemory (local long-term memory for `/investigate` and `/similar`) is
+optional — install steps in the section below.
+
 ## How it works
 
 The design separates **generic** from **project-specific**:
@@ -61,6 +64,72 @@ project context and will make generic (often wrong) assumptions.
   commands if you use Gradle
 - For `/investigate`: Jira MCP + AgentMemory MCP installed, and the
   Grafana URLs filled in
+
+## Optional: AgentMemory (local long-term memory)
+
+The `/investigate` and `/similar` flows use **AgentMemory** when it is
+available: before investigating, the agent checks whether it has seen the
+issue (or a similar one) before, and afterwards it stores the findings so
+the next investigation starts with that knowledge. If AgentMemory is not
+installed, the flows skip the memory steps and note it — nothing breaks.
+
+### What it is
+
+AgentMemory is a local, file-based long-term memory for AI coding agents.
+It runs as an MCP server on your machine (no cloud, no account) and keeps
+memories, lessons, and investigation results in `~/.agentmemory/`. It
+gives the agent continuity across sessions: past decisions, root causes,
+and "seen before" checks survive after you close the terminal.
+
+### Why Node.js is required
+
+AgentMemory is a Node.js package. The MCP entry below starts the server
+with `npx -y @agentmemory/mcp` — a local Node process that opencode
+spawns. So the machine needs **Node.js >= 20** (LTS recommended) + npm —
+download from https://nodejs.org, verify with `node --version`.
+
+### Install steps
+
+1. Install the CLI globally (optional, useful for inspecting stored
+   memories manually):
+
+   ```bash
+   npm install -g @agentmemory/agentmemory
+   agentmemory --version   # verify
+   ```
+
+2. Register the MCP server in your opencode config
+   (`~/.config/opencode/opencode.json` on Linux/macOS,
+   `%USERPROFILE%\.config\opencode\opencode.json` on Windows) — add to the
+   top-level `"mcp"` object (create it if missing):
+
+   ```json
+   "mcp": {
+     "agentmemory": {
+       "enabled": true,
+       "type": "local",
+       "command": ["npx", "-y", "@agentmemory/mcp"]
+     }
+   }
+   ```
+
+   `npx -y` downloads `@agentmemory/mcp` automatically on first start if
+   it is not in the npx cache yet.
+
+3. **Restart opencode.** The tools appear as `agentmemory_*`
+   (e.g. `agentmemory_memory_save`, `agentmemory_memory_recall`,
+   `agentmemory_memory_smart_search`).
+
+### Verify
+
+Ask the agent in a new session: "save a test memory and recall it". Or
+check that the data directory was created: `~/.agentmemory/`.
+
+### Notes
+
+- All data stays local in `~/.agentmemory/` — keep it out of any repo;
+  back it up or delete it like any other local data.
+- The flows already instruct the agent to never store secrets in memories.
 
 ## How to use
 
