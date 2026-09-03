@@ -11,10 +11,10 @@ opencode-spring-template/
 ├── README.md                  ← this file (adoption guide)
 ├── AGENTS.md.template         ← copy to your project root as AGENTS.md
 └── .opencode/
-    ├── agents/                ← 9 subagents (roles)
-    ├── commands/              ← 7 flows (slash commands)
+    ├── agents/                ← 10 subagents (roles)
+    ├── commands/              ← 8 flows (slash commands)
     ├── guidelines/            ← 4 starter guidelines (adapt to your stack)
-    └── skills/                ← how-to for adding project-specific skills
+    └── skills/                ← starter skill + how-to for project-specific skills
 ```
 
 AgentMemory (local long-term memory for `/investigate` and `/similar`) is
@@ -53,8 +53,8 @@ project context and will make generic (often wrong) assumptions.
    `.opencode/skills/README.md`.
 5. **Restart opencode** and verify: type `/` (you should see
    `feature`, `bugfix`, `review`, `task`, `explain`, `investigate`,
-   `similar`) and `@` (you should see the 9 agents plus the built-ins
-   `explore`, `general`, `scout`).
+   `similar`, `design-document`) and `@` (you should see the 10 agents
+   plus the built-ins `explore`, `general`, `scout`).
 
 ## Prerequisites
 
@@ -144,6 +144,7 @@ check that the data directory was created: `~/.agentmemory/`.
 | `/explain <topic>` | entry point (confirmed with you) → `explainer` subagent traces the call chain → structured report, with file:line references |
 | `/investigate <JIRA> [ENV]` | Jira ticket + similar Jira issues + AgentMemory + Grafana/Loki correlation → root-cause hypothesis |
 | `/similar <term>` | "have we seen this before?" — Jira + AgentMemory search, read-only |
+| `/design-document [refresh] [scope] [path]` | reverse-engineer the project into a design document from source code (code is the source of truth); `refresh` updates only stale sections |
 
 - `/feature` and `/bugfix` **pause for your approval** after the
   planning / root-cause phase (plan-before-acting rule).
@@ -171,6 +172,7 @@ Examples:
 /explain how an order is persisted from the API call
 /investigate PROJ-12345 int
 /similar NullPointerException in task lookup after completion
+/design-document refresh src/main
 ```
 
 ### Subagents (standalone use)
@@ -189,6 +191,7 @@ flows:
 | `@debugger` | read-only + mvn test | "Find the root cause of this failure" |
 | `@explainer` | read-only (git read) | "Trace how this feature works end-to-end" |
 | `@jira-grafana-investigator` | read-only + webfetch + node (Grafana/Loki API) | "Investigate this Jira issue end-to-end" |
+| `@design-documenter` | read-only (git read, skills) | "Reverse-engineer this module into design-doc content" |
 
 In addition, opencode's **built-in subagents** are available:
 
@@ -217,10 +220,10 @@ task repeatedly. See `.opencode/skills/README.md`.
 - **Review loops are bounded** — max 3 developer→reviewer iterations per
   flow; after that the flow stops and reports instead of looping forever.
 - **Read-only by default** — planner, architect, code-reviewer,
-  security-reviewer, debugger, explainer, and jira-grafana-investigator
-  have `edit: deny` and a restricted bash allowlist (git read commands,
-  `mvn test` for the debugger). Only `developer` and `tester` can write
-  files.
+  security-reviewer, debugger, explainer, design-documenter, and
+  jira-grafana-investigator have `edit: deny` and a restricted bash
+  allowlist (git read commands, `mvn test` for the debugger). Only
+  `developer` and `tester` can write files.
 - **Investigation is read-only** — `/investigate` and `/similar` never
   modify files; findings are stored only in AgentMemory, never in the
   repo. Findings are deduplicated before storing; secrets are never
