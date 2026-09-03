@@ -59,8 +59,12 @@ the issue key, error-message fragments, exception names, component
 names. If a previous investigation exists, use it as context and list it
 under "Similar/previous issues" in the report.
 
-If the AgentMemory tools are not available (not running locally), skip
-this phase and note it in the report.
+The tools are named agentmemory_memory_smart_search /
+agentmemory_memory_recall (or mcp__plugin_agentmemory__memory_*
+depending on the opencode version). Only skip this phase if the tools
+are genuinely absent from your tool list or a call errors — verify by
+attempting a smart search before claiming "not available". Never skip
+on assumption.
 
 ### Phase 2 — Jira analysis
 
@@ -194,7 +198,9 @@ Return exactly this structure:
 
 Only run this phase when the AgentMemory tools are available (local
 runs). If they are not available, skip it and note "AgentMemory not
-available — findings not stored" in the report.
+available — findings not stored" in the report. Before claiming
+"not available", verify the tools are genuinely absent from your tool
+list — do not skip on assumption.
 
 Before storing, check (smart search) whether equivalent knowledge
 already exists. If it does: do NOT duplicate — note the existing memory

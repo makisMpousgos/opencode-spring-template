@@ -118,7 +118,9 @@ download from https://nodejs.org, verify with `node --version`.
 
 3. **Restart opencode.** The tools appear as `agentmemory_*`
    (e.g. `agentmemory_memory_save`, `agentmemory_memory_recall`,
-   `agentmemory_memory_smart_search`).
+   `agentmemory_memory_smart_search`) — in some opencode versions they
+   are exposed as `mcp__plugin_agentmemory__memory_*` instead; both
+   namings refer to the same tools.
 
 ### Verify
 
