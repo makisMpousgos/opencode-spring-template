@@ -188,7 +188,7 @@ flows:
 | `@security-reviewer` | read-only (git read) | "Security-check this branch" |
 | `@debugger` | read-only + mvn test | "Find the root cause of this failure" |
 | `@explainer` | read-only (git read) | "Trace how this feature works end-to-end" |
-| `@jira-grafana-investigator` | read-only + webfetch (Loki API) | "Investigate this Jira issue end-to-end" |
+| `@jira-grafana-investigator` | read-only + webfetch + node (Grafana/Loki API) | "Investigate this Jira issue end-to-end" |
 
 In addition, opencode's **built-in subagents** are available:
 

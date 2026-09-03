@@ -39,12 +39,17 @@ Check whether `AGENTS.md` exists at the repository root.
 Invoke the `jira-grafana-investigator` subagent (Task tool) with the
 Jira issue key and the confirmed environment.
 
-If the subagent reports "Log access blocked" (Grafana authentication
-failed):
+If the subagent reports "Log access blocked":
 
-1. Present its LogQL queries + time window to the user and ask them to
-   run them in Grafana Explore and paste the results.
-2. Re-invoke the subagent with the pasted log data (max 2 rounds).
+- Genuine API failure (401/403, network, datasource error): present its
+  LogQL queries + time window to the user, ask them to run them in
+  Grafana Explore and paste the results, then re-invoke the subagent
+  with the pasted log data (max 2 rounds).
+- If the user disputes the claim (e.g. they can see the services in
+  Grafana Explore): the subagent most likely used a wrong label
+  selector. Re-invoke it in the same session (max 2 rounds) with the
+  correction: the logs ARE in that Loki datasource; discover the label
+  names first; zero hits is never "blocked" access.
 
 ## Phase 2 — Present the report
 
