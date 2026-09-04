@@ -11,7 +11,7 @@ opencode-spring-template/
 ├── README.md                  ← this file (adoption guide)
 ├── AGENTS.md.template         ← copy to your project root as AGENTS.md
 └── .opencode/
-    ├── agents/                ← 10 subagents (roles)
+    ├── agents/                ← 13 subagents + 1 investigation coordinator
     ├── commands/              ← 8 flows (slash commands)
     ├── guidelines/            ← 4 starter guidelines (adapt to your stack)
     └── skills/                ← starter skill + how-to for project-specific skills
@@ -46,15 +46,17 @@ project context and will make generic (often wrong) assumptions.
    the flows section below.)
 3. **Adapt the starter guidelines** in `.opencode/guidelines/` to your
    actual stack (Java version, Spring Boot version, test framework, DB,
-   auth). Delete sections that don't apply. Also fill in the Grafana URLs
-   in `.opencode/agents/jira-grafana-investigator.md` if you want the
+   auth). Delete sections that don't apply. Also fill in the Grafana
+   URLs in `.opencode/agents/grafana-logs-investigator.md` and
+   `.opencode/agents/jira-grafana-investigator.md` if you want the
    `/investigate` flow.
 4. **(Optional) Add skills** for repeated multi-step tasks — see
    `.opencode/skills/README.md`.
 5. **Restart opencode** and verify: type `/` (you should see
    `feature`, `bugfix`, `review`, `task`, `explain`, `investigate`,
-   `similar`, `design-document`) and `@` (you should see the 10 agents
-   plus the built-ins `explore`, `general`, `scout`).
+   `similar`, `design-document`) and `@` (you should see the 13
+   subagents + the `jira-investigation-coordinator`, plus the built-ins
+   `explore`, `general`, `scout`).
 
 ## Prerequisites
 
@@ -144,7 +146,7 @@ check that the data directory was created: `~/.agentmemory/`.
 | `/review [scope]` | git diff → code-reviewer + security-reviewer + tester **in parallel** → consolidated report |
 | `/task <description>` | small well-scoped change → implement → verify → single review pass (no planning gate) |
 | `/explain <topic>` | entry point (confirmed with you) → `explainer` subagent traces the call chain → structured report, with file:line references |
-| `/investigate <JIRA> [ENV]` | Jira ticket + similar Jira issues + AgentMemory + Grafana/Loki correlation → root-cause hypothesis |
+| `/investigate <JIRA> [ENV]` | **NEW (parallel):** coordinator fetches the Jira ticket, runs a fast-path known-error check, then fans out 3 subagents **in parallel** (similar Jira issues, AgentMemory, Grafana/Loki logs) → synthesized root-cause hypothesis. **OLD (sequential, kept as fallback):** one `jira-grafana-investigator` monolith runs all 7 phases one after another |
 | `/similar <term>` | "have we seen this before?" — Jira + AgentMemory search, read-only |
 | `/design-document [refresh] [scope] [path]` | reverse-engineer the project into a design document from source code (code is the source of truth); `refresh` updates only stale sections |
 
@@ -177,6 +179,52 @@ Examples:
 /design-document refresh src/main
 ```
 
+#### `/investigate` — old vs new approach
+
+Both approaches are available; the command uses the **new** one by
+default and falls back to the **old** one automatically when the
+parallel path is unusable.
+
+**Old approach — monolithic (kept as fallback):**
+
+```
+/investigate TICKET ENV
+  └─ jira-grafana-investigator (ONE subagent, 7 phases SEQUENTIAL)
+       1. AgentMemory search → 2. Jira ticket → 3. similar Jira
+       → 4. Grafana/Loki logs → 5. root cause → 6. report
+       → 7. store to AgentMemory
+```
+
+- Total time = **sum** of all phases (the log phase dominates).
+- All sources in one context → strong cross-source reasoning.
+- If the log phase stalls or fails, the whole investigation stalls.
+- Still invocable directly: `@jira-grafana-investigator`.
+
+**New approach — coordinator + parallel leaves (default):**
+
+```
+/investigate TICKET ENV
+  └─ jira-investigation-coordinator (primary agent)
+       A. fetch Jira ticket + extract identifiers   (sequential — leaves need these)
+       B. fast-path AgentMemory check
+            └─ known error with documented fix? → quick report, done (no fan-out)
+       C. deep path — 3 subagents IN PARALLEL (one message, 3 Task calls)
+            ├─ jira-similar-investigator   (JQL similar issues only)
+            ├─ agentmemory-investigator    (AgentMemory search only)
+            └─ grafana-logs-investigator   (Loki logs only)
+       D. synthesize (timeline, error chain, root cause + confidence)
+       E. report (same 11-section structure as the old flow)
+       F. store to AgentMemory (dedupe first)
+       Fallback: parallel path unusable → old monolith
+```
+
+- Wall-clock time ≈ **slowest leaf** (usually logs) instead of the sum.
+- Known-error tickets short-circuit at step B (fast path).
+- Each leaf has a single job and minimal permissions (only the log leaf
+  gets `node -e`; only the coordinator gets `task`).
+- One blocked source doesn't stall the others — partial results are
+  reported, and the coordinator can fall back to the monolith.
+
 ### Subagents (standalone use)
 
 Every agent can also be invoked directly with an @mention, outside the
@@ -192,7 +240,11 @@ flows:
 | `@security-reviewer` | read-only (git read) | "Security-check this branch" |
 | `@debugger` | read-only + mvn test | "Find the root cause of this failure" |
 | `@explainer` | read-only (git read) | "Trace how this feature works end-to-end" |
-| `@jira-grafana-investigator` | read-only + webfetch + node (Grafana/Loki API) | "Investigate this Jira issue end-to-end" |
+| `@jira-grafana-investigator` | read-only + webfetch + node (Grafana/Loki API) | "Investigate this Jira issue end-to-end" — the OLD sequential monolith; still the fallback of `/investigate` |
+| `@jira-investigation-coordinator` | read-only + task (orchestrates the 3 leaves) | Entry point of `/investigate` — the NEW parallel flow |
+| `@jira-similar-investigator` | read-only | "Find similar Jira issues for this ticket" (leaf of `/investigate`) |
+| `@agentmemory-investigator` | read-only | "Have we seen this in AgentMemory before?" (leaf of `/investigate`) |
+| `@grafana-logs-investigator` | read-only + node (Grafana/Loki API) | "Pull the Loki logs for this incident window" (leaf of `/investigate`) |
 | `@design-documenter` | read-only (git read, skills) | "Reverse-engineer this module into design-doc content" |
 
 In addition, opencode's **built-in subagents** are available:
@@ -222,16 +274,21 @@ task repeatedly. See `.opencode/skills/README.md`.
 - **Review loops are bounded** — max 3 developer→reviewer iterations per
   flow; after that the flow stops and reports instead of looping forever.
 - **Read-only by default** — planner, architect, code-reviewer,
-  security-reviewer, debugger, explainer, design-documenter, and
-  jira-grafana-investigator have `edit: deny` and a restricted bash
-  allowlist (git read commands, `mvn test` for the debugger). Only
-  `developer` and `tester` can write files.
+  security-reviewer, debugger, explainer, design-documenter,
+  jira-grafana-investigation agents (jira-grafana-investigator,
+  jira-investigation-coordinator, jira-similar-investigator,
+  agentmemory-investigator, grafana-logs-investigator) have `edit: deny`
+  and a restricted bash allowlist (git read commands, `mvn test` for the
+  debugger, `node -e` for the log agents). Only `developer` and `tester`
+  can write files.
 - **Investigation is read-only** — `/investigate` and `/similar` never
   modify files; findings are stored only in AgentMemory, never in the
   repo. Findings are deduplicated before storing; secrets are never
   stored.
-- **No nested orchestration** — subagents have `task: deny`; only the main
-  session orchestrates.
+- **Orchestration** — leaf subagents have `task: deny`; only the main
+  session and the `jira-investigation-coordinator` (primary) can spawn
+  subagents. The coordinator is the only nested orchestrator: it fans
+  out the 3 investigation leaves in parallel and nothing else.
 - **Model** — subagents inherit the model of the agent that invoked them;
   no per-agent model is pinned.
 
