@@ -1,6 +1,6 @@
 ---
 description: Incident investigation flow — Jira ticket + similar issues + AgentMemory + Grafana/Loki correlation in the target environment
-agent: build
+agent: jira-investigation-coordinator
 ---
 Investigate Jira issue $ARGUMENTS
 
@@ -36,18 +36,22 @@ Check whether `AGENTS.md` exists at the repository root.
 
 ## Phase 1 — Investigate
 
-Invoke the `jira-grafana-investigator` subagent (Task tool) with the
-Jira issue key and the confirmed environment.
+You ARE the `jira-investigation-coordinator`. Run your investigation
+workflow: fetch the ticket, run the fast-path known-error check, then
+fan out the parallel subagents (similar Jira issues, AgentMemory,
+Grafana/Loki logs) and synthesize the report. If the parallel path is
+unusable, fall back to the sequential `jira-grafana-investigator`
+monolith.
 
-If the subagent reports "Log access blocked":
+If the investigation reports "Log access blocked":
 
-- Genuine API failure (401/403, network, datasource error): present its
+- Genuine API failure (401/403, network, datasource error): present the
   LogQL queries + time window to the user, ask them to run them in
-  Grafana Explore and paste the results, then re-invoke the subagent
-  with the pasted log data (max 2 rounds).
+  Grafana Explore and paste the results, then re-run the log
+  investigation with the pasted log data (max 2 rounds).
 - If the user disputes the claim (e.g. they can see the services in
-  Grafana Explore): the subagent most likely used a wrong label
-  selector. Re-invoke it in the same session (max 2 rounds) with the
+  Grafana Explore): the log query most likely used a wrong label
+  selector. Re-run it in the same session (max 2 rounds) with the
   correction: the logs ARE in that Loki datasource; discover the label
   names first; zero hits is never "blocked" access.
 
