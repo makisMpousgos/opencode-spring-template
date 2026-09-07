@@ -74,14 +74,16 @@ commands, so use a double-quoted -e, single-quoted JS strings, and
 2. Query the strongest identifiers FIRST — dossierId, correlationId,
    requestId, workflow/task ID, exact exception, exact error message.
    Do NOT start with broad searches.
-3. Discover labels FIRST — always, before any identifier query. Probe
-   with maxLines 1 and a 1-minute window using candidate selectors
-   until one returns lines: {application=~".+"}, {app=~".+"},
-   {service=~".+"}, {container=~".+"}. The labels in the response show
-   the schema this deployment uses. After the first investigation,
-   record the discovered label names and service values in the note
-   below so later runs can skip discovery. Then build the real
-   selector. Example: {application="svc"} |= "ERR-123"
+3. Discover labels FIRST — before any identifier query, UNLESS the
+   "Discovered label schema" note below is already filled in for this
+   environment (then skip discovery and go straight to identifier
+   queries). Probe with maxLines 1 and a 1-minute window using
+   candidate selectors until one returns lines: {application=~".+"},
+   {app=~".+"}, {service=~".+"}, {container=~".+"}. The labels in the
+   response show the schema this deployment uses. After the first
+   investigation, record the discovered label names and service values
+   in the note below so later runs can skip discovery. Then build the
+   real selector. Example: {application="svc"} |= "ERR-123"
 
    Discovered label schema (fill in after first use):
    - <TODO: label names + service values, e.g. "Kubernetes labels
@@ -105,6 +107,17 @@ commands, so use a double-quoted -e, single-quoted JS strings, and
 7. Correlate across services/pods: first failure, subsequent failures,
    retries, Kafka messages, HTTP errors, database errors, workflow
    errors, downstream failures.
+
+## Query budget (hard limit)
+
+- At most 6 LogQL queries total (label discovery counts as 1; skip it
+  when the discovered label schema above already applies).
+- Order: (1) strongest identifier (correlationId / error code /
+  dossierId) in the narrow window, (2) one follow-up per open question
+  (retry window, silence check, related event). No more.
+- If the budget is exhausted, stop and report what you have, plus the
+  queries you would have run next. A partial answer with the remaining
+  queries listed is better than an over-long investigation.
 
 ## Output
 

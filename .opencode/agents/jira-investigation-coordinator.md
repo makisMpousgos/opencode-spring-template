@@ -65,36 +65,59 @@ Retrieve the issue via the Jira MCP (issue + comments). Extract:
 - deployment/release information (check `git log` around the timestamp
   if the repo is available)
 
-### Phase B — Fast-path known-error check
+### Phase B — Fast-path known-error check (time-boxed)
 
-Search AgentMemory (smart search) for: the issue key, error-message
-fragments, exception names, component names.
+This phase is a speed gate, not a research phase. Budget: at most ONE
+smart search call (plus one recall if available).
 
+- If the AgentMemory tools are NOT in your tool list: skip this phase
+  with zero calls and continue to Phase C. Do not attempt discovery.
+- Search AgentMemory (smart search) for: the issue key, error-message
+  fragments, exception names, component names.
 - If a previous investigation or a known-error family with a documented
   root cause and fix exists: SHORT-CIRCUIT. Produce the full report
   (structure below) from the ticket + the prior knowledge, and note in
   section 10 that this was a fast-path result. Do NOT fan out the
   parallel subagents. Skip to Phase F.
-- If the AgentMemory tools are unavailable or nothing relevant is
-  found: continue to Phase C.
+- If the search errors, times out, or nothing relevant is found:
+  continue to Phase C immediately. Never spend more than one round on
+  this phase.
 
 ### Phase C — Deep path: fan out parallel subagents
 
-Launch the following three subagents IN PARALLEL (a single message with
-three Task tool calls). Pass each the context it needs:
+**Pre-flight — launch only leaves that can do their job:**
 
-1. `jira-similar-investigator` — pass: issue key, summary, and the
-   strongest extracted search terms (exception names, exact error
-   fragments, component names).
+- `agentmemory-investigator` — launch ONLY if the AgentMemory tools
+  are in your tool list (same check as Phase B). If unavailable, do
+  NOT launch it: a leaf that cannot do its job only adds wait time and
+  a cancellation. Note "AgentMemory not available" in the report.
+- `jira-similar-investigator` — launch if the Jira MCP tools are
+  available (you used them in Phase A, so normally yes).
+- `grafana-logs-investigator` — always launch (it reports API-level
+  failures itself).
+
+Launch the selected subagents IN PARALLEL (a single message with the
+Task tool calls). Pass each the context it needs:
+
+1. `jira-similar-investigator` — pass: the issue key VERBATIM (the
+   full key, e.g. EUIPOBO-37735 — never a truncated form), the
+   summary, the strongest extracted search terms (exception names,
+   exact error fragments, component names), and any related issue keys
+   referenced in the ticket (instruct it to fetch those directly).
 2. `agentmemory-investigator` — pass: issue key, error-message
    fragments, exception names, component names.
 3. `grafana-logs-investigator` — pass: environment, all extracted
-   identifiers, the incident timestamp (for the time window), and the
-   relevant service names.
+   identifiers (strongest first), the incident timestamp (for the time
+   window), and the relevant service names.
 
-Collect all three results. If one or more subagents fail or report an
-API-level failure, note it in the report and continue with the
-remaining results.
+**Bounded batch:** do not wait on a failed or cancelled leaf. If a
+leaf fails, times out, or reports an API-level failure, note it in the
+report and continue with the remaining results. If a leaf misfired
+(e.g. searched the wrong key), prefer doing the missing lookup
+yourself with direct MCP calls in one batch over re-launching a
+subagent; re-launching a leaf is allowed at most once, with a
+corrected prompt, and only if the missing source materially affects
+the root-cause hypothesis.
 
 **Fallback:** if the parallel path is unusable (multiple leaves fail,
 or log access is blocked and the user cannot provide logs), invoke the

@@ -26,16 +26,24 @@ AgentMemory.
 
 ## Workflow
 
-1. Search AgentMemory (smart search + recall) for: the issue key,
-   error-message fragments, exception names, component names.
-2. The tools are named agentmemory_memory_smart_search /
-   agentmemory_memory_recall (or mcp__plugin_agentmemory__memory_*
-   depending on the opencode version). Only conclude "not available" if
-   the tools are genuinely absent from your tool list or a call errors
-   — verify by attempting a smart search before claiming "not
-   available". Never skip on assumption.
-3. For each match note: memory ID, what it says, and how it relates to
+1. Check your tool list for the AgentMemory tools
+   (agentmemory_memory_smart_search / agentmemory_memory_recall, or
+   mcp__plugin_agentmemory__memory_* depending on the opencode
+   version).
+2. If they are ABSENT: return IMMEDIATELY with
+   "AgentMemory availability: not available" and "no prior knowledge
+   found". Do not retry, do not explore alternatives, and do not query
+   Jira or logs as a substitute. This must cost zero or one tool call.
+3. If they are present: search (smart search + recall) for: the issue
+   key, error-message fragments, exception names, component names. At
+   most ONE retry on an errored call.
+4. For each match note: memory ID, what it says, and how it relates to
    the issue.
+
+## Budget
+
+This leaf must be the fastest leaf in the parallel batch: at most 2–3
+tool calls total, then return.
 
 ## Output
 
