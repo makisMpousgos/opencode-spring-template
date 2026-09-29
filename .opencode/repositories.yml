@@ -1,0 +1,29 @@
+# Cross-repository registry for the code-investigator agent.
+#
+# Replace the example paths below with the ACTUAL absolute paths on your
+# machine. Only repositories listed here may be inspected by
+# code-investigator (via /code-investigate, or automatically by /investigate
+# when the Grafana/Loki logs point to a microservice other than the current
+# repository).
+#
+# The CURRENT repository (the one the prompt runs in) is intentionally NOT
+# listed: use /explain or the local agents for it.
+#
+# Paths are absolute. Single-quote them so backslashes (Windows) stay
+# literal. Add a repository only when it is genuinely needed for an
+# investigation.
+
+repositories:
+  designs:
+    path: '<TODO: absolute path to the designs repository>'
+    description: <TODO: what this repository is — e.g. "Designs application">
+
+  shared:
+    path: '<TODO: absolute path to the shared repository>'
+    description: <TODO: what this repository is — e.g. "Shared libraries, DTOs and event models">
+
+  # Add other repositories only when they are genuinely needed:
+  #
+  # examination:
+  #   path: '<TODO: absolute path to the examination repository>'
+  #   description: <TODO: what this repository is>

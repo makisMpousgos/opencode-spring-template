@@ -39,9 +39,11 @@ Check whether `AGENTS.md` exists at the repository root.
 You ARE the `jira-investigation-coordinator`. Run your investigation
 workflow: fetch the ticket, run the fast-path known-error check, then
 fan out the parallel subagents (similar Jira issues, AgentMemory,
-Grafana/Loki logs) and synthesize the report. If the parallel path is
-unusable, fall back to the sequential `jira-grafana-investigator`
-monolith.
+Grafana/Loki logs), and — when the logs point to a microservice other
+than this repository — trace the code in the registered repository via
+`code-investigator` (using `.opencode/repositories.yml`). Then
+synthesize the report. If the parallel path is unusable, fall back to
+the sequential `jira-grafana-investigator` monolith.
 
 If the investigation reports "Log access blocked":
 

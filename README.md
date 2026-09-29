@@ -11,9 +11,10 @@ opencode-spring-template/
 ├── README.md                  ← this file (adoption guide)
 ├── AGENTS.md.template         ← copy to your project root as AGENTS.md
 └── .opencode/
-    ├── agents/                ← 13 subagents + 1 investigation coordinator
-    ├── commands/              ← 8 flows (slash commands)
-    ├── guidelines/            ← 4 starter guidelines (adapt to your stack)
+    ├── agents/                ← 14 subagents + 1 investigation coordinator
+    ├── commands/              ← 9 flows (slash commands)
+    ├── guidelines/             ← 4 starter guidelines (adapt to your stack)
+    ├── repositories.yml       ← cross-repo registry for code-investigator (fill in paths)
     └── skills/                ← starter skill + how-to for project-specific skills
 ```
 
@@ -49,14 +50,17 @@ project context and will make generic (often wrong) assumptions.
    auth). Delete sections that don't apply. Also fill in the Grafana
    URLs in `.opencode/agents/grafana-logs-investigator.md` and
    `.opencode/agents/jira-grafana-investigator.md` if you want the
-   `/investigate` flow.
+   `/investigate` flow. Fill in `.opencode/repositories.yml` with the
+   absolute paths of any other repositories you want `/investigate` and
+   `/code-investigate` to trace (leave it empty if you only work in one
+   repo).
 4. **(Optional) Add skills** for repeated multi-step tasks — see
    `.opencode/skills/README.md`.
 5. **Restart opencode** and verify: type `/` (you should see
    `feature`, `bugfix`, `review`, `task`, `explain`, `investigate`,
-   `similar`, `design-document`) and `@` (you should see the 13
-   subagents + the `jira-investigation-coordinator`, plus the built-ins
-   `explore`, `general`, `scout`).
+   `code-investigate`, `similar`, `design-document`) and `@` (you should
+   see the 14 subagents + the `jira-investigation-coordinator`, plus the
+   built-ins `explore`, `general`, `scout`).
 
 ## Prerequisites
 
@@ -146,7 +150,8 @@ check that the data directory was created: `~/.agentmemory/`.
 | `/review [scope]` | git diff → code-reviewer + security-reviewer + tester **in parallel** → consolidated report |
 | `/task <description>` | small well-scoped change → implement → verify → single review pass (no planning gate) |
 | `/explain <topic>` | entry point (confirmed with you) → `explainer` subagent traces the call chain → structured report, with file:line references |
-| `/investigate <JIRA> [ENV]` | **NEW (parallel):** coordinator fetches the Jira ticket, runs a fast-path known-error check, then fans out 3 subagents **in parallel** (similar Jira issues, AgentMemory, Grafana/Loki logs) → synthesized root-cause hypothesis. **OLD (sequential, kept as fallback):** one `jira-grafana-investigator` monolith runs all 7 phases one after another |
+| `/code-investigate <question> [aliases]` | cross-repository code trace across the repos in `.opencode/repositories.yml` → `code-investigator` subagent → structured report with per-repo evidence |
+| `/investigate <JIRA> [ENV]` | **NEW (parallel):** coordinator fetches the Jira ticket, runs a fast-path known-error check, then fans out 3 subagents **in parallel** (similar Jira issues, AgentMemory, Grafana/Loki logs) → synthesized root-cause hypothesis (+ a cross-repo code trace via `code-investigator` when the logs point to another microservice). **OLD (sequential, kept as fallback):** one `jira-grafana-investigator` monolith runs all 7 phases one after another |
 | `/similar <term>` | "have we seen this before?" — Jira + AgentMemory search, read-only |
 | `/design-document [refresh] [scope] [path]` | reverse-engineer the project into a design document from source code (code is the source of truth); `refresh` updates only stale sections |
 
@@ -240,6 +245,7 @@ flows:
 | `@security-reviewer` | read-only (git read) | "Security-check this branch" |
 | `@debugger` | read-only + mvn test | "Find the root cause of this failure" |
 | `@explainer` | read-only (git read) | "Trace how this feature works end-to-end" |
+| `@code-investigator` | read-only (rg/grep/find + git read across repos) | "Trace this behaviour across the repositories in repositories.yml" — standalone, or auto-dispatched by `/investigate` |
 | `@jira-grafana-investigator` | read-only + webfetch + node (Grafana/Loki API) | "Investigate this Jira issue end-to-end" — the OLD sequential monolith; still the fallback of `/investigate` |
 | `@jira-investigation-coordinator` | read-only + task (orchestrates the 3 leaves) | Entry point of `/investigate` — the NEW parallel flow |
 | `@jira-similar-investigator` | read-only | "Find similar Jira issues for this ticket" (leaf of `/investigate`) |
@@ -274,13 +280,14 @@ task repeatedly. See `.opencode/skills/README.md`.
 - **Review loops are bounded** — max 3 developer→reviewer iterations per
   flow; after that the flow stops and reports instead of looping forever.
 - **Read-only by default** — planner, architect, code-reviewer,
-  security-reviewer, debugger, explainer, design-documenter,
-  jira-grafana-investigation agents (jira-grafana-investigator,
-  jira-investigation-coordinator, jira-similar-investigator,
-  agentmemory-investigator, grafana-logs-investigator) have `edit: deny`
-  and a restricted bash allowlist (git read commands, `mvn test` for the
-  debugger, `node -e` for the log agents). Only `developer` and `tester`
-  can write files.
+  security-reviewer, debugger, explainer, code-investigator,
+  design-documenter, jira-grafana-investigation agents
+  (jira-grafana-investigator, jira-investigation-coordinator,
+  jira-similar-investigator, agentmemory-investigator,
+  grafana-logs-investigator) have `edit: deny` and a restricted bash
+  allowlist (git read commands, `mvn test` for the debugger, `node -e`
+  for the log agents, `rg`/`grep`/`find` + cross-repo git read for
+  code-investigator). Only `developer` and `tester` can write files.
 - **Investigation is read-only** — `/investigate` and `/similar` never
   modify files; findings are stored only in AgentMemory, never in the
   repo. Findings are deduplicated before storing; secrets are never

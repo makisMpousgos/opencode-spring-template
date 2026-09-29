@@ -3,8 +3,11 @@ description: >
   Coordinates the parallel incident investigation: fetches the Jira
   ticket, runs a fast-path known-error check against AgentMemory, then
   fans out parallel subagents (similar Jira issues, AgentMemory,
-  Grafana/Loki logs) and synthesizes the root-cause report. Entry point
-  of the /investigate command.
+  Grafana/Loki logs), and — when the evidence points to a microservice
+  other than the current repository — traces the code in the registered
+  repository via code-investigator (using .opencode/repositories.yml).
+  Synthesizes the root-cause report. Entry point of the /investigate
+  command.
 mode: primary
 temperature: 0.1
 permission:
@@ -78,7 +81,7 @@ smart search call (plus one recall if available).
   root cause and fix exists: SHORT-CIRCUIT. Produce the full report
   (structure below) from the ticket + the prior knowledge, and note in
   section 10 that this was a fast-path result. Do NOT fan out the
-  parallel subagents. Skip to Phase F.
+  parallel subagents. Skip to Phase G.
 - If the search errors, times out, or nothing relevant is found:
   continue to Phase C immediately. Never spend more than one round on
   this phase.
@@ -124,13 +127,59 @@ or log access is blocked and the user cannot provide logs), invoke the
 `jira-grafana-investigator` subagent instead as a single sequential
 investigation and use its report.
 
-### Phase D — Synthesize
+### Phase D — Cross-repository code trace (conditional)
+
+After the parallel leaves return, decide whether the evidence points to a
+microservice OTHER than the repository this prompt is running in.
+
+Signals that the root cause lives in another microservice:
+
+- The log lines carrying the error/exception come from a `service_name`
+  that is not this repository's service (e.g.
+  `design-domain-webapplication`, `appeal-domain-webapplication`,
+  `microservice-business-rules`, ...).
+- The error chain shows the failure on the downstream side of a call this
+  repository makes (HTTP/REST client, Kafka producer/consumer, REST
+  proxy).
+- The ticket or logs reference a class, endpoint, event, or table that
+  does not exist in this repository.
+
+If there is NO such signal: skip this phase and write "Root cause is
+local — no cross-repository trace needed" in section 11.
+
+If there IS such signal:
+
+1. Read `.opencode/repositories.yml` (Read tool). It maps repository
+   aliases to absolute paths and is the source of truth for where other
+   repositories live. The current repository is not listed there.
+2. Map each implicated service/component to a repository alias using the
+   file's aliases + descriptions.
+   - Unambiguous match: proceed.
+   - No match / ambiguous: note in section 11 that the service has no
+     registered repository (list the available aliases) and continue —
+     do not guess a path.
+3. Dispatch the `code-investigator` subagent (Task tool) for each
+   implicated registered repository. Pass:
+   - The question: which code path in <repo> produces the observed error
+     / handles the incoming request.
+   - The repository alias.
+   - The identifiers (correlationId, dossierId, endpoint, event, class
+     names) and the exact error/exception text from the logs.
+   - Expected vs observed behaviour.
+4. Weigh the code-investigator's output as CONFIRMED code evidence when
+   updating the timeline, error chain, and root-cause hypothesis.
+
+Dispatch `code-investigator` only for registered repositories that are NOT
+the current working directory. For the current repository, the local
+agents (/explain) are the right tool.
+
+### Phase E — Synthesize
 
 Build the timeline from the subagent results. Form a root-cause
 hypothesis with a confidence level (high / medium / low) and the
 evidence for it. Clearly separate confirmed facts from hypotheses.
 
-### Phase E — Report
+### Phase F — Report
 
 Return exactly this structure:
 
@@ -162,9 +211,15 @@ Return exactly this structure:
 #### 10. Similar/previous issues
 <Jira matches + AgentMemory matches>
 
-#### 11. Recommended next action
+#### 11. Cross-repository code trace
+<for each implicated external repository: repo alias, code path, evidence
+(file:symbol), and how it connects to this repository — or "Root cause is
+local — no cross-repository trace needed" / "service X has no registered
+repository (available: ...)">
 
-### Phase F — Store to AgentMemory (only when available)
+#### 12. Recommended next action
+
+### Phase G — Store to AgentMemory (only when available)
 
 Only run this phase when the AgentMemory tools are available (local
 runs). If they are not available, skip it and note "AgentMemory not
