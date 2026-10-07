@@ -14,6 +14,7 @@ opencode-spring-template/
     ├── agents/                ← 14 subagents + 1 investigation coordinator
     ├── commands/              ← 9 flows (slash commands)
     ├── guidelines/             ← 4 starter guidelines (adapt to your stack)
+    ├── plugin/                ← delegate-to-repo.ts + grafana-logs.ts (custom tools)
     ├── repositories.yml       ← cross-repo registry for code-investigator (fill in paths)
     └── skills/                ← starter skill + how-to for project-specific skills
 ```
@@ -47,13 +48,16 @@ project context and will make generic (often wrong) assumptions.
    the flows section below.)
 3. **Adapt the starter guidelines** in `.opencode/guidelines/` to your
    actual stack (Java version, Spring Boot version, test framework, DB,
-   auth). Delete sections that don't apply. Also fill in the Grafana
-   URLs in `.opencode/agents/grafana-logs-investigator.md` and
+   auth). Delete sections that don't apply. Also fill in the Grafana URLs
+   in `.opencode/agents/grafana-logs-investigator.md` and
    `.opencode/agents/jira-grafana-investigator.md` if you want the
-   `/investigate` flow. Fill in `.opencode/repositories.yml` with the
-   absolute paths of any other repositories you want `/investigate` and
-   `/code-investigate` to trace (leave it empty if you only work in one
-   repo).
+   `/investigate` flow. The `.opencode/plugin/grafana-logs.ts` file is
+   pre-configured with EUIPO's centralized Grafana URL and Loki datasource
+   UIDs — adapt `GRAFANA_BASE_URL` and `DATASOURCE_UIDS` if your
+   organization uses a different Grafana instance. Fill in
+   `.opencode/repositories.yml` with the absolute paths of any other
+   repositories you want `/investigate` and `/code-investigate` to trace
+   (leave it empty if you only work in one repo).
 4. **(Optional) Add skills** for repeated multi-step tasks — see
    `.opencode/skills/README.md`.
 5. **Restart opencode** and verify: type `/` (you should see

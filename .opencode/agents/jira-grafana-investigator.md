@@ -38,17 +38,24 @@ anything and never modify files.
 
 ## Environment → Grafana/Loki
 
-> TODO: fill in your Grafana base URLs before using this flow.
+> TODO: fill in your centralized Grafana base URL and the per-environment
+> Loki datasource uids before using this flow.
 
-| Environment | Aliases | Grafana base URL |
-|---|---|---|
-| int | int-adaptive, adaptive | <TODO: int Grafana URL> |
-| preprod | — | <TODO: preprod Grafana URL> |
-| prod | — | <TODO: prod Grafana URL> |
+All environments' logs are centralized in ONE Grafana instance. The
+environment is selected by the Loki **datasource**, not the base URL.
+
+Grafana base URL (all envs): `<TODO: centralized Grafana base URL>`
+
+| Environment | Aliases | Datasource name | Datasource uid |
+|---|---|---|---|
+| int | int-adaptive, adaptive | <TODO> | `<TODO: int datasource uid>` |
+| preprod | — | <TODO> | `<TODO: preprod datasource uid>` |
+| prod | — | <TODO> | `<TODO: prod datasource uid>` |
 
 Log query endpoint: `POST <grafana-base>/api/ds/query?ds_type=loki`
-(no auth required; the Loki datasource uid is `loki` — verify with
-`GET <grafana-base>/api/datasources` if a query errors on the datasource)
+(no auth required; pass the per-environment datasource uid in the body —
+verify with `GET <grafana-base>/api/datasources` if a query errors on the
+datasource)
 
 ## Workflow
 
@@ -102,7 +109,7 @@ use:
       "queries": [
         {
           "refId": "A",
-          "datasource": { "uid": "loki", "type": "loki" },
+          "datasource": { "uid": "<datasource-uid>", "type": "loki" },
           "expr": "<LogQL>",
           "queryType": "range",
           "maxLines": 100
@@ -114,7 +121,10 @@ Run it with node. IMPORTANT: the shell strips double quotes from
 commands, so use a double-quoted -e, single-quoted JS strings, and
 `q=String.fromCharCode(34)` for the double quotes inside LogQL:
 
-    node -e "const q=String.fromCharCode(34); const body={from:'<ms>',to:'<ms>',queries:[{refId:'A',datasource:{uid:'loki',type:'loki'},expr:'{application='+q+'svc'+q+'} |~ '+q+'(?i)error'+q,queryType:'range',maxLines:100}]}; fetch('<grafana-base>/api/ds/query?ds_type=loki',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(async r=>{console.log('HTTP',r.status); const t=await r.text(); console.log(t.slice(0,20000))})"
+    node -e "const q=String.fromCharCode(34); const body={from:'<ms>',to:'<ms>',queries:[{refId:'A',datasource:{uid:'<TODO: datasource uid>',type:'loki'},expr:'{application='+q+'svc'+q+'} |~ '+q+'(?i)error'+q,queryType:'range',maxLines:100}]}; fetch('<TODO: centralized Grafana base URL>/api/ds/query?ds_type=loki',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(async r=>{console.log('HTTP',r.status); const t=await r.text(); console.log(t.slice(0,20000))})"
+
+    (swap `<TODO: datasource uid>` for the environment's uid from the table
+    above)
 
 1. Time window: narrow, around the incident timestamp (±30 min). If no
    timestamp is available, pick the most relevant window and state the
@@ -168,7 +178,7 @@ Return exactly this structure:
 <key, summary, status, reporter, updated>
 
 #### 2. Environment
-<int/preprod/prod + Grafana URL used>
+<int/preprod/prod + Grafana URL + datasource uid used>
 
 #### 3. Summary
 <2–4 sentences>

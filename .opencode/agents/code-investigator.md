@@ -123,6 +123,14 @@ Search from concrete identifiers toward the implementation:
 
 Prefer targeted `rg` searches over broad directory scans.
 
+PREFERRED for cross-repository questions: delegate to the target repo's own
+opencode instance via the `delegate_to_repo` tool (pass the repo alias and a
+self-contained read-only task). It runs `opencode run --dir <repo>` in a
+separate process that loads the target repo's own AGENTS.md/agents/skills and
+returns only the final answer — using that repo's own expertise and keeping the
+main context lean. Use direct `rg`/`git -C` (below) when the question is narrow,
+when you need raw file contents, or when the tool is unavailable.
+
 When using a repository outside the current working directory, use the exact
 registered path:
 
