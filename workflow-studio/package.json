@@ -1,0 +1,36 @@
+{
+  "name": "opencode-workflow-studio",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Local web dashboard for designing, executing, and monitoring OpenCode workflows.",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "node --watch src/server.ts",
+    "start": "node src/server.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "smoke": "node scripts/smoke.ts",
+    "verify": "node scripts/verify.ts",
+    "verify:engine": "node scripts/verify-engine.ts",
+    "verify:routes": "node scripts/verify-routes.ts",
+    "verify:security": "node scripts/verify-security.ts",
+    "verify:e2e": "node scripts/verify-e2e.ts",
+    "build:web": "npm --prefix web run build",
+    "build": "npm run build:web && tsc --noEmit"
+  },
+  "dependencies": {
+    "@fastify/static": "^8.0.0",
+    "@opencode-ai/sdk": "1.17.8",
+    "fastify": "^5.2.0",
+    "yaml": "^2.6.0",
+    "zod": "^3.24.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.8.0",
+    "vitest": "^3.0.0"
+  }
+}
