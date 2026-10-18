@@ -10,90 +10,83 @@ description: >
 
 # Grafana/Loki Log Fetching
 
-Pull logs from your environments using the `grafana_loki_query` tool. All
-environments' logs are centralized in ONE Grafana instance; the environment is
-selected by the Loki **datasource**, not the base URL. The tool wraps the
-Grafana datasource query API (`POST <grafana-base>/api/ds/query?ds_type=loki`)
-— the same call the Grafana web UI makes. No auth is required.
+Pull logs using the `grafana_loki_query` tool. All environments' logs are
+centralized in ONE Grafana instance; the environment is selected by the Loki
+**datasource**, not the base URL. The tool wraps the Grafana datasource query
+API. No auth is required.
 
-> TODO: fill in the centralized Grafana base URL and the per-environment Loki
-> datasource uids in `.opencode/plugin/grafana-logs.ts` (`GRAFANA_BASE_URL` and
-> the `DATASOURCE_UIDS` map) before using this skill.
+> The Grafana base URL and datasource UIDs live in
+> `.opencode/plugin/grafana-logs.ts` (`GRAFANA_BASE_URL`, `DATASOURCE_UIDS`) —
+> that file is the single source of truth. Do not hard-code them elsewhere.
 
 ## When to use
 
-- The user wants logs for a specific identifier (correlationId, requestId,
-  workflow/task ID, exception, exact error message) in a given environment and
-  time window.
-- The user wants to run a LogQL expression directly.
-- A Jira investigation needs a targeted log pull (the `grafana-logs-investigator`
-  agent also uses this tool).
+- Logs for a specific identifier (correlationId, requestId, workflow/task ID,
+  exception, exact error message) in a given environment and time window.
+- Running a LogQL expression directly.
+- A Jira investigation needs a targeted log pull (the
+  `grafana-logs-investigator` agent also uses this tool).
 
 Do NOT use this for full incident root-cause analysis on its own — that is the
 `/investigate` flow. This skill is for the *log-fetching* step.
 
 ## Environment → Loki datasource
 
-All envs share one centralized Grafana base URL
-(`<TODO: centralized Grafana base URL>`). The environment is selected by the
-Loki datasource uid (see `GET <base>/api/datasources`).
+| Environment | Datasource uid |
+|---|---|
+| int | `loki-intadap` |
+| preprod | `loki-preprod` |
+| prod | `loki-prod` |
 
-| Environment | Datasource name | Datasource uid |
-|---|---|---|
-| int | <TODO: int datasource name> | `<TODO: int datasource uid>` |
-| preprod | <TODO: preprod datasource name> | `<TODO: preprod datasource uid>` |
-| prod | <TODO: prod datasource name> | `<TODO: prod datasource uid>` |
-
-The tool maps `environment` to the datasource uid for you (see
-`DATASOURCE_UIDS` in `.opencode/plugin/grafana-logs.ts`).
+The tool maps `environment` to the datasource uid for you.
 
 ## Label schemas (how to build the LogQL `{...}` selector)
 
-The labels differ per deployment. Discover them on first use (probe with
-`maxLines` 1 and a 1-minute window using candidate selectors such as
-`{application=~".+"}`, `{service_name=~".+"}`, `{container=~".+"}`), then record
-the discovered label names and service values here so later runs can skip
-discovery:
+Labels differ per deployment. **Discover once per environment, then reuse:**
 
-- <TODO: record the label names + service values you discover, e.g.
-  "Kubernetes labels (service_name, container, pod); services: svc-a, svc-b">
+1. On first use for an environment, probe with `maxLines` 1 and a 1-minute
+   window using candidate selectors (`{application=~".+"}`,
+   `{service_name=~".+"}`, `{container=~".+"}`) until one returns lines.
+2. Record the discovered label names and service values below, so later runs
+   skip discovery.
+3. Build the real selector from the recorded schema.
+
+- Discovered label schema (fill in after first use, per environment):
+  - <int: label names + service values>
+  - <preprod: label names + service values>
+  - <prod: label names + service values>
 
 ## Building the query
 
 - `{...}` picks logs by labels; `|="text"` keeps only lines containing that
   text; `|~ "(?i)ERROR"` is a case-insensitive regex line filter.
-- If a `detected_level`-style label exists it is often UNRELIABLE for filtering
-  (it sometimes returns 0 results even when error lines exist). Prefer regex
-  line filters: `|~ "(?i)ERROR"` or `|= "Exception"`.
-- Query the strongest identifier FIRST (correlationId / error code / id /
-  exact message). Do not start with broad searches.
+- A `detected_level`-style label is often UNRELIABLE for filtering (it can
+  return 0 results even when error lines exist). Prefer regex line filters:
+  `|~ "(?i)ERROR"` or `|= "Exception"`.
+- Query the strongest identifier FIRST (correlationId / error code / id / exact
+  message). Do not start with broad searches.
 
 ## Calling the tool
 
-Pass:
 - `environment`: int | preprod | prod
-- `from` / `to`: a narrow window around the incident (±30 min). The tool accepts
-  epoch ms or human ISO (`2026-09-09T14:00:00Z`) and converts to epoch ms.
+- `from` / `to`: a narrow window around the incident (±30 min). Accepts epoch
+  ms or human ISO (`2026-09-09T14:00:00Z`).
 - `expr`: the LogQL expression.
-- `maxLines`: keep small (<=100).
+- `maxLines`: keep small (default 100, max 1000).
 
 ## Interpreting the result
 
-- The response body is JSON. Lines are under `results.A.frames[].data.values`
-  (column-oriented: labels, time, line) for the Grafana API.
-- **ZERO HITS IS NOT "blocked".** A 200 response with no lines means the label
-  selector or time window is wrong. Iterate (max 3 rounds): try other label
-  names, query the identifier across all services
-  (`{service_name=~".+"} |= "<id>"` or `{application=~".+"} |= "<id>"`), widen
-  the window, drop to error-level filters. Never conclude "logs are not in this
-  Loki" from zero hits.
-- A **non-2xx HTTP status** (401/403, network error, datasource error) is the
-  only "log access blocked" case. In that case, do not retry blindly — report
-  the exact LogQL query and time window so the user can run them in Grafana
-  Explore.
+The tool returns one of four outcomes, so you do not parse raw JSON:
 
-## Notes
+- **Log lines** — rendered as `<time> <labels> <line>`.
+- **ZERO RESULTS** — a valid query with no matching lines. This is NOT an
+  access failure. Iterate (max 3 rounds): try other label names, query the
+  identifier across all services (`{application=~".+"} |= "<id>"`), widen the
+  window, drop to error-level filters.
+- **FAILED (HTTP …)** — a genuine API-level failure (401/403, network,
+  datasource error). Do not retry blindly; report the exact LogQL + window so
+  the user can run them in Grafana Explore.
+- **MALFORMED RESPONSE** — the API returned non-JSON. Report it; do not treat
+  it as zero results.
 
-- No auth header is needed for the Loki datasource.
-- If your log text timestamps use a local offset but the Loki epoch is UTC,
-  convert the window to UTC.
+Never conclude "logs are not in this Loki" from zero hits.

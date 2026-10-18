@@ -1,22 +1,21 @@
 # Spring & Persistence
 
-> TEMPLATE — adapt to your project. Delete sections that don't apply.
+> TEMPLATE. Fill from the real repo before relying on any rule. A section still
+> showing a placeholder is **UNKNOWN** — verify it against the build files; do
+> NOT invent a convention.
 
 ## Spring
 
-- Spring Boot <version>
-- Configuration style: <Java config / properties / yaml / Spring Cloud
-  Config>
-- DI: <constructor injection / @Autowired field injection>
-- <bean registration conventions>
+- Spring Boot <version> — UNKNOWN until verified
+- Configuration style: <Java config / properties / yaml / Spring Cloud Config, or "UNKNOWN">
+- DI: <constructor injection / @Autowired field injection, or "UNKNOWN">
 
 ## Persistence
 
-- JPA <version> / Hibernate <version>
-- Database: <Oracle/PostgreSQL/MySQL> (prod) / <H2> (test)
-- Migrations: <Flyway/Liquibase> — <conventions>
-- <entity conventions: inheritance strategy, naming, auditing>
+- JPA / Hibernate <version> — UNKNOWN until verified
+- Database: <prod DB> / <test DB, e.g. H2> — UNKNOWN until verified
+- Migrations: <Flyway / Liquibase, or "UNKNOWN">
 
 ## Transactions
 
-- <@Transactional boundaries, propagation rules>
+- @Transactional boundaries and propagation rules: <or "UNKNOWN">

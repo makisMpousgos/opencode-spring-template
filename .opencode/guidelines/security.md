@@ -1,21 +1,21 @@
 # Security
 
-> TEMPLATE — adapt to your project. Delete sections that don't apply.
+> TEMPLATE. Fill from the real repo before relying on any rule. A section still
+> showing a placeholder is **UNKNOWN** — verify it against the actual security
+> configuration; do NOT invent a convention.
 
 ## Authentication
 
-- <e.g. OAuth2/OIDC, CAS SSO, basic auth, API keys — how clients
-  authenticate>
+- How clients authenticate (OAuth2/OIDC, CAS SSO, basic auth, API keys): <or "UNKNOWN">
 
 ## Authorization
 
-- <role/permission model, how endpoints are protected>
+- Role/permission model and how endpoints are protected: <or "UNKNOWN">
 
 ## Secrets
 
-- <where secrets live (vault, config server, env vars) — never in code or
-  logs>
+- Where secrets live (vault, config server, env vars) — never in code or logs: <or "UNKNOWN">
 
 ## Data protection
 
-- <PII handling, encryption at rest/in transit, logging rules>
+- PII handling, encryption at rest/in transit, logging rules: <or "UNKNOWN">

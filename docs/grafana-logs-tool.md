@@ -64,14 +64,17 @@ user's/model's input.
 2. **Invocation.** When the model (or you) needs logs, it calls
    `grafana_loki_query` with the schema's fields. opencode validates the args
    against the zod schema, then runs the plugin's `execute(args)`.
- 3. **Execution.** `execute` maps `environment` → the Loki datasource uid (all
-    envs share one centralized Grafana base URL), converts `from`/`to` to epoch
-    ms (accepting ISO or epoch), builds the
-    `POST <base>/api/ds/query?ds_type=loki` body with that datasource, sends it
-    with a 30s timeout, and returns `HTTP <status>` + the JSON body (trimmed to
-    20000 chars).
-4. **Result.** The returned string goes back to the model, which parses the
-   frames and reports the log lines.
+ 3. **Execution.** `execute` validates the window (`from` before `to`), clamps
+    `maxLines` (1–1000), maps `environment` → the Loki datasource uid (all envs
+    share one centralized Grafana base URL), converts `from`/`to` to epoch ms
+    (accepting ISO or epoch), builds the
+    `POST <base>/api/ds/query?ds_type=loki` body with that datasource, and sends
+    it with a 30s timeout.
+ 4. **Result.** The plugin checks the HTTP status, parses the JSON, and returns
+    **structured** output that distinguishes four outcomes: (a) HTTP/network
+    failure, (b) malformed response, (c) zero results (valid query, no lines),
+    (d) log lines — each line rendered as `<time> <labels> <line>`. The model no
+    longer parses raw frames.
 
 Because the tool is a normal member of the toolset, **any** agent or command can
 use it — not just the investigation flow.
@@ -102,20 +105,18 @@ a correct, targeted tool call.
 ## 6. Fallback
 
 If the running opencode's plugin loader cannot resolve `@opencode-ai/plugin`,
-the plugin will not load and the tool will be absent. The
-`grafana-logs-investigator` agent keeps the original `node -e` command as a
-documented fallback for exactly that case. A standalone CLI
-(`node .opencode/scripts/grafana-logs.js`) is the further fallback if a
-non-agent, non-tool invocation is ever needed.
+the plugin will not load and the tool will be absent. In that case the
+investigation agents report that logs are unavailable (and surface the exact
+LogQL + window the user can run in Grafana Explore) rather than falling back to
+hand-built shell calls. There is no separate standalone CLI.
 
 ## 7. Files
 
 | File | Purpose |
 |---|---|
-| `.opencode/plugin/grafana-logs.ts` | Registers the `grafana_loki_query` tool |
+| `.opencode/plugin/grafana-logs.ts` | Registers the `grafana_loki_query` tool (single source of Grafana config) |
 | `.opencode/skills/grafana-logs/SKILL.md` | When/how to use the tool (domain knowledge) |
-| `.opencode/agents/grafana-logs-investigator.md` | Updated to prefer the tool (node kept as fallback) |
-| `.opencode/scripts/grafana-logs.js` | Standalone CLI fallback |
+| `.opencode/agents/grafana-logs-investigator.md` | Log-investigation leaf; calls the tool |
 
 > Note: plugin and skill changes load at opencode **startup**. Restart opencode
 > to see the `grafana_loki_query` tool in the toolset.

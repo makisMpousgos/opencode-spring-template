@@ -16,11 +16,11 @@
 repositories:
   designs:
     path: '<TODO: absolute path to the designs repository>'
-    description: <TODO: what this repository is — e.g. "Designs application">
+    description: '<TODO: what this repository is, e.g. Designs application>'
 
   shared:
     path: '<TODO: absolute path to the shared repository>'
-    description: <TODO: what this repository is — e.g. "Shared libraries, DTOs and event models">
+    description: '<TODO: what this repository is, e.g. shared libraries, DTOs and event models>'
 
   # Add other repositories only when they are genuinely needed:
   #
