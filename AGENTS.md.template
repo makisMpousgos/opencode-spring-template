@@ -104,6 +104,13 @@ affect more than one place.
 Exceptions (no plan needed): read-only exploration, answering questions,
 single unambiguous low-risk edits explicitly requested.
 
+### Asking the user
+
+When you need the user to choose between a small set of options (a plan,
+next steps, which environment, how to proceed after a blocker), use the
+`question` tool so the options render as selectable choices. Never present
+options as a plain-text numbered list the user has to retype.
+
 ### Bootstrap (when AGENTS.md is missing)
 
 If `AGENTS.md` is missing at the repo root, do NOT run a flow that depends on

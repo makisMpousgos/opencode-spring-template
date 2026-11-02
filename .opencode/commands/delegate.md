@@ -4,7 +4,8 @@ agent: build
 ---
 Delegate this read-only question to another repository's opencode instance: $ARGUMENTS
 
-Argument format: `<repo> <question>` (or `<repo> --agent <agent> <question>`)
+Argument format: `<repo> <question>` (or `<repo> --agent <agent> <question>`,
+optionally with `--require-running`)
 
 - `<repo>` is an alias from `.opencode/repositories.yml` (or an absolute path).
 - `<question>` is a specific, self-contained, read-only investigation question.
@@ -24,9 +25,11 @@ Examples:
    is not an absolute path, report the available aliases and WAIT for the user
    to correct it.
 3. Call the `delegate_to_repo` tool with:
-   - `repo`: the alias or path.
-   - `task`: the question, framed as a read-only investigation.
-   - `agent`: only if `--agent <name>` was given.
+    - `repo`: the alias or path.
+    - `task`: the question, framed as a read-only investigation.
+    - `agent`: only if `--agent <name>` was given.
+    - `requireRunning`: `true` only if `--require-running` was given (refuse to
+      delegate when no opencode instance is running in the target repo).
 4. Present the tool's returned answer to the user as-is (it is the target
    repo's report, prefixed with `[delegate_to_repo: <repo> @ <path>]`).
 5. If the tool reports a failure (path not found, opencode error), show the
@@ -38,3 +41,5 @@ Rules:
   an explicit absolute path the user provided).
 - For the CURRENT repository, do not delegate — use `/explain` or the local
   agents instead.
+- For a narrow symbol/contract lookup, prefer `/code-investigate` (direct grep)
+  over delegating — it is faster.

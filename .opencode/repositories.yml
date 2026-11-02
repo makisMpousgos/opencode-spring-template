@@ -15,12 +15,14 @@
 
 repositories:
   designs:
-    path: '<TODO: absolute path to the designs repository>'
-    description: '<TODO: what this repository is, e.g. Designs application>'
+    path: 'C:\Users\mpousgos\Documents\EUIPO\Code_bitbucket\CoreBusinessIPToolDesigns'
+    description: 'Core Business IP Tool designs repository (design-backend, design-domain, examination tool, indexers)'
 
-  shared:
-    path: '<TODO: absolute path to the shared repository>'
-    description: '<TODO: what this repository is, e.g. shared libraries, DTOs and event models>'
+  # Add other repositories only when they are genuinely needed:
+  #
+  # shared:
+  #   path: 'C:\...\shared-repo'
+  #   description: shared libraries, DTOs and event models
 
   # Add other repositories only when they are genuinely needed:
   #

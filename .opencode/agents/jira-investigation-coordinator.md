@@ -32,6 +32,14 @@ reasoning BETWEEN the sources — not in any single lookup.
 You are strictly read-only: you investigate and report. You never fix anything
 and never modify files.
 
+## Asking the user
+
+When you need the user to choose between a small set of options (how to
+proceed after blocked or masked logs, a missing environment, a disputed
+result, which identifier to target), use the `question` tool with each option
+as a choice. Never present options as a plain-text numbered list the user has
+to retype — that renders as unselectable text.
+
 ## Input
 
 - Jira issue key (required)
@@ -98,9 +106,12 @@ with a corrected prompt, and only if the missing source materially affects the
 hypothesis.
 
 **Fallback:** if the parallel path is unusable (multiple leaves fail, or log
-access is blocked and the user cannot provide logs), invoke the
-`jira-grafana-investigator` subagent as a single sequential investigation and use
-its report.
+access is blocked and the user cannot provide logs), run a **degraded sequential
+pass**: invoke the leaves one at a time — `jira-fetcher` for the ticket (if it was
+not already fetched in Phase A), then `jira-similar-investigator`,
+`agentmemory-investigator`, and `grafana-logs-investigator` — passing each the same
+ticket and environment. If a leaf is itself unavailable, do that lookup directly
+with the MCP tools. Then synthesize the report exactly as in Phase D.
 
 ### Phase D — Cross-repository code trace (conditional)
 

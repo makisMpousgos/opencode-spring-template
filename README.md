@@ -11,12 +11,13 @@ opencode-spring-template/
 ├── README.md                  ← this file (adoption guide)
 ├── AGENTS.md.template         ← copy to your project root as AGENTS.md
 └── .opencode/
-    ├── agents/                ← 14 subagents + 1 investigation coordinator
-    ├── commands/              ← 9 flows (slash commands)
+    ├── agents/                ← 15 subagents + 1 investigation coordinator
+    ├── commands/              ← 11 flows (slash commands)
     ├── guidelines/             ← 4 starter guidelines (adapt to your stack)
     ├── plugin/                ← delegate-to-repo.ts + grafana-logs.ts (custom tools)
     ├── repositories.yml       ← cross-repo registry for code-investigator (fill in paths)
-    └── skills/                ← starter skill + how-to for project-specific skills
+    └── skills/                ← delegate-to-repo, grafana-logs, project-design-document,
+                                 feature-repository-discovery + how-to
 ```
 
 AgentMemory (local long-term memory for `/investigate` and `/similar`) is
@@ -49,8 +50,7 @@ project context and will make generic (often wrong) assumptions.
 3. **Adapt the starter guidelines** in `.opencode/guidelines/` to your
    actual stack (Java version, Spring Boot version, test framework, DB,
    auth). Delete sections that don't apply. Also fill in the Grafana URLs
-   in `.opencode/agents/grafana-logs-investigator.md` and
-   `.opencode/agents/jira-grafana-investigator.md` if you want the
+    in `.opencode/agents/grafana-logs-investigator.md` if you want the
    `/investigate` flow. The `.opencode/plugin/grafana-logs.ts` file is
    pre-configured with EUIPO's centralized Grafana URL and Loki datasource
    UIDs — adapt `GRAFANA_BASE_URL` and `DATASOURCE_UIDS` if your
@@ -61,9 +61,10 @@ project context and will make generic (often wrong) assumptions.
 4. **(Optional) Add skills** for repeated multi-step tasks — see
    `.opencode/skills/README.md`.
 5. **Restart opencode** and verify: type `/` (you should see
-   `feature`, `bugfix`, `review`, `task`, `explain`, `investigate`,
-   `code-investigate`, `similar`, `design-document`) and `@` (you should
-   see the 14 subagents + the `jira-investigation-coordinator`, plus the
+   `feature`, `discover-repositories`, `bugfix`, `review`, `task`,
+   `explain`, `investigate`, `code-investigate`, `similar`,
+   `design-document`) and `@` (you should
+   see the 15 subagents + the `jira-investigation-coordinator`, plus the
    built-ins `explore`, `general`, `scout`).
 
 ## Prerequisites
@@ -150,12 +151,14 @@ check that the data directory was created: `~/.agentmemory/`.
 | Command | Flow |
 |---|---|
 | `/feature <requirement>` | plan → *your approval* → architecture → implement → test → review → fix loop (max 3) |
+| `/discover-repositories <requirement>` | read-only — map the requirement to the smallest evidence-based set of current + registered repos (delegates to each repo's own OpenCode) → repository impact map + handoff for `/feature` |
 | `/bugfix <description>` | reproduce + root cause → *your approval* → minimal fix → regression test → review → fix loop |
 | `/review [scope]` | git diff → code-reviewer + security-reviewer + tester **in parallel** → consolidated report |
 | `/task <description>` | small well-scoped change → implement → verify → single review pass (no planning gate) |
 | `/explain <topic>` | entry point (confirmed with you) → `explainer` subagent traces the call chain → structured report, with file:line references |
 | `/code-investigate <question> [aliases]` | cross-repository code trace across the repos in `.opencode/repositories.yml` → `code-investigator` subagent → structured report with per-repo evidence |
-| `/investigate <JIRA> [ENV]` | **NEW (parallel):** coordinator fetches the Jira ticket, runs a fast-path known-error check, then fans out 3 subagents **in parallel** (similar Jira issues, AgentMemory, Grafana/Loki logs) → synthesized root-cause hypothesis (+ a cross-repo code trace via `code-investigator` when the logs point to another microservice). **OLD (sequential, kept as fallback):** one `jira-grafana-investigator` monolith runs all 7 phases one after another |
+| `/investigate <JIRA> [ENV]` | coordinator fetches the Jira ticket, runs a fast-path known-error check, then fans out 3 subagents **in parallel** (similar Jira issues, AgentMemory, Grafana/Loki logs) → synthesized root-cause hypothesis (+ a cross-repo code trace via `code-investigator` when the logs point to another microservice) |
+| `/jira <KEY>` | fetch one Jira ticket and extract its structured details (identity, description, comments, identifiers, verbatim errors) — read-only, via `jira-fetcher` |
 | `/similar <term>` | "have we seen this before?" — Jira + AgentMemory search, read-only |
 | `/design-document [refresh] [scope] [path]` | reverse-engineer the project into a design document from source code (code is the source of truth); `refresh` updates only stale sections |
 
@@ -179,37 +182,21 @@ Examples:
 
 ```
 /feature Add a REST endpoint to export a report as PDF
+/discover-repositories Add a REST endpoint to export a report as PDF
 /bugfix The /api/orders endpoint returns 500 when the date filter is empty
 /review origin/main...HEAD
 /task Update the OpenAPI spec for the new export endpoint
 /explain how an order is persisted from the API call
 /investigate PROJ-12345 int
+/jira PROJ-12345
 /similar NullPointerException in task lookup after completion
 /design-document refresh src/main
 ```
 
-#### `/investigate` — old vs new approach
+#### How `/investigate` works
 
-Both approaches are available; the command uses the **new** one by
-default and falls back to the **old** one automatically when the
-parallel path is unusable.
-
-**Old approach — monolithic (kept as fallback):**
-
-```
-/investigate TICKET ENV
-  └─ jira-grafana-investigator (ONE subagent, 7 phases SEQUENTIAL)
-       1. AgentMemory search → 2. Jira ticket → 3. similar Jira
-       → 4. Grafana/Loki logs → 5. root cause → 6. report
-       → 7. store to AgentMemory
-```
-
-- Total time = **sum** of all phases (the log phase dominates).
-- All sources in one context → strong cross-source reasoning.
-- If the log phase stalls or fails, the whole investigation stalls.
-- Still invocable directly: `@jira-grafana-investigator`.
-
-**New approach — coordinator + parallel leaves (default):**
+The command uses a **coordinator + parallel leaves** design — the
+coordinator fetches the ticket, then fans out the leaves in parallel:
 
 ```
 /investigate TICKET ENV
@@ -222,9 +209,9 @@ parallel path is unusable.
             ├─ agentmemory-investigator    (AgentMemory search only)
             └─ grafana-logs-investigator   (Loki logs only)
        D. synthesize (timeline, error chain, root cause + confidence)
-       E. report (same 11-section structure as the old flow)
+       E. report (12-section structure)
        F. store to AgentMemory (dedupe first)
-       Fallback: parallel path unusable → old monolith
+       Fallback: parallel path unusable → degraded sequential pass (leaves one at a time)
 ```
 
 - Wall-clock time ≈ **slowest leaf** (usually logs) instead of the sum.
@@ -232,7 +219,7 @@ parallel path is unusable.
 - Each leaf has a single job and minimal permissions (only the log leaf
   gets `node -e`; only the coordinator gets `task`).
 - One blocked source doesn't stall the others — partial results are
-  reported, and the coordinator can fall back to the monolith.
+  reported, and the coordinator can run a degraded sequential pass.
 
 ### Subagents (standalone use)
 
@@ -250,7 +237,8 @@ flows:
 | `@debugger` | read-only + mvn test | "Find the root cause of this failure" |
 | `@explainer` | read-only (git read) | "Trace how this feature works end-to-end" |
 | `@code-investigator` | read-only (rg/grep/find + git read across repos) | "Trace this behaviour across the repositories in repositories.yml" — standalone, or auto-dispatched by `/investigate` |
-| `@jira-grafana-investigator` | read-only + webfetch + node (Grafana/Loki API) | "Investigate this Jira issue end-to-end" — the OLD sequential monolith; still the fallback of `/investigate` |
+| `@repository-discovery` | read-only (rg/grep/find + delegate_to_repo) | "Which repositories are involved in this feature?" — maps a requirement to the smallest evidence-based repo set; entry point of `/discover-repositories` |
+| `@jira-fetcher` | read-only (Jira MCP only) | "Give me the full details of this Jira ticket" — fetches one ticket and extracts its structured details; standalone or reused by other agents |
 | `@jira-investigation-coordinator` | read-only + task (orchestrates the 3 leaves) | Entry point of `/investigate` — the NEW parallel flow |
 | `@jira-similar-investigator` | read-only | "Find similar Jira issues for this ticket" (leaf of `/investigate`) |
 | `@agentmemory-investigator` | read-only | "Have we seen this in AgentMemory before?" (leaf of `/investigate`) |
@@ -285,13 +273,14 @@ task repeatedly. See `.opencode/skills/README.md`.
   flow; after that the flow stops and reports instead of looping forever.
 - **Read-only by default** — planner, architect, code-reviewer,
   security-reviewer, debugger, explainer, code-investigator,
-  design-documenter, jira-grafana-investigation agents
-  (jira-grafana-investigator, jira-investigation-coordinator,
+  repository-discovery, design-documenter, jira investigation agents
+  (jira-fetcher, jira-investigation-coordinator,
   jira-similar-investigator, agentmemory-investigator,
   grafana-logs-investigator) have `edit: deny` and a restricted bash
   allowlist (git read commands, `mvn test` for the debugger, `node -e`
   for the log agents, `rg`/`grep`/`find` + cross-repo git read for
-  code-investigator). Only `developer` and `tester` can write files.
+  code-investigator, `delegate_to_repo` for repository-discovery).
+  Only `developer` and `tester` can write files.
 - **Investigation is read-only** — `/investigate` and `/similar` never
   modify files; findings are stored only in AgentMemory, never in the
   repo. Findings are deduplicated before storing; secrets are never
